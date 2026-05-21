@@ -94,15 +94,15 @@ def inject_styles() -> None:
         .number-grid {
             margin: 0.8rem 0 1rem;
         }
-        .number-grid div[data-testid="column"] {
-            padding-left: 0.18rem;
-            padding-right: 0.18rem;
-        }
-        .number-grid .stButton > button {
+        .stButton > button[key^="card_number_"] {
             min-height: 42px;
             padding: 0.35rem 0.2rem;
             border-color: rgba(230, 194, 110, 0.36);
             box-shadow: none;
+        }
+        .hint-text {
+            color: #d9c492;
+            font-size: 0.95rem;
         }
         .selected-number-text {
             color: #f9e9b7;
@@ -208,14 +208,10 @@ def display_number_selector(
         unsafe_allow_html=True,
     )
 
-    st.markdown("<div class='number-grid'>", unsafe_allow_html=True)
     for start in range(1, max_number + 1, numbers_per_row):
-        columns = st.columns(numbers_per_row)
-        for offset, column in enumerate(columns):
-            number = start + offset
-            if number > max_number:
-                break
-
+        row_numbers = list(range(start, min(start + numbers_per_row, max_number + 1)))
+        columns = st.columns(len(row_numbers))
+        for column, number in zip(columns, row_numbers):
             is_selected = number in selected_numbers
             is_disabled = len(selected_numbers) >= required_count and not is_selected
             label = f"✓ {number}" if is_selected else str(number)
@@ -231,7 +227,6 @@ def display_number_selector(
                 ):
                     toggle_selected_number(number, required_count)
                     st.rerun()
-    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def display_llm_status(client: LLMClient) -> None:
@@ -279,6 +274,15 @@ def main() -> None:
         height=120,
     )
 
+    primary_columns = st.columns([1.4, 1])
+    with primary_columns[0]:
+        main_submit_clicked = st.button("开始占卜", type="primary")
+    with primary_columns[1]:
+        st.markdown(
+            "<div class='hint-text'>输入问题后点击开始，系统会先洗牌，再由你亲自选牌。</div>",
+            unsafe_allow_html=True,
+        )
+
     spreads = list_spreads()
     spread_options = {spread["name"]: spread["key"] for spread in spreads}
     client = LLMClient()
@@ -296,7 +300,7 @@ def main() -> None:
         clear_result()
         st.rerun()
 
-    if shuffle_clicked:
+    if shuffle_clicked or main_submit_clicked:
         if not question.strip():
             st.warning("请先输入你想询问的问题。")
         else:
